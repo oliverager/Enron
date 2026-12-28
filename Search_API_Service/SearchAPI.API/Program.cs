@@ -17,7 +17,7 @@ Log.Logger = new LoggerConfiguration()
     .WriteTo.Elasticsearch(new Serilog.Sinks.Elasticsearch.ElasticsearchSinkOptions(new Uri(builder.Configuration["ELASTICSEARCH_URI"] ?? "http://localhost:9200"))
     {
         AutoRegisterTemplate = true,
-        IndexFormat = "logs-enron-{0:yyyy.MM.dd}"
+        IndexFormat = "enron-logs-{0:yyyy.MM.dd}"
     })
     .Enrich.FromLogContext()
     .CreateLogger();
