@@ -28,6 +28,9 @@ interface EmailResult {
   indexed: boolean
 }
 
+// Some emails have hundreds of recipients, so each row only lists the first few
+const MAX_RECIPIENTS = 3
+
 export default function Home() {
   const [searchQuery, setSearchQuery] = useState("")
   const [isSearching, setIsSearching] = useState(false)
@@ -307,13 +310,18 @@ export default function Home() {
                         <TableCell className="max-w-[200px]">
                           <div className="space-y-1">
                             {Array.isArray(email.to) && email.to.length > 0 ? (
-                              email.to.map((recipient, i) => (
+                              email.to.slice(0, MAX_RECIPIENTS).map((recipient, i) => (
                                 <div key={i} className="truncate" title={recipient}>
                                   {recipient}
                                 </div>
                               ))
                             ) : (
                               <div className="text-muted-foreground italic">(No recipients)</div>
+                            )}
+                            {email.to?.length > MAX_RECIPIENTS && (
+                              <div className="text-sm text-muted-foreground">
+                                +{email.to.length - MAX_RECIPIENTS} more
+                              </div>
                             )}
                           </div>
                         </TableCell>
