@@ -6,7 +6,7 @@ using Serilog;
 var builder = WebApplication.CreateBuilder(args);
 
 // Register EasyNetQ
-var bus = RabbitHutch.CreateBus("host=localhost");
+var bus = RabbitHutch.CreateBus($"host={builder.Configuration["RABBITMQ_HOST"] ?? "localhost"}");
 builder.Services.AddSingleton<IBus>(bus);
 
 // Register services
@@ -17,7 +17,7 @@ builder.Services.AddScoped<EasyNetQPublisher>();
 Log.Logger = new LoggerConfiguration()
     .WriteTo.Console()
     .WriteTo.File("logs/app_log.txt", rollingInterval: RollingInterval.Day)
-    .WriteTo.Elasticsearch(new Serilog.Sinks.Elasticsearch.ElasticsearchSinkOptions(new Uri("http://localhost:9200"))
+    .WriteTo.Elasticsearch(new Serilog.Sinks.Elasticsearch.ElasticsearchSinkOptions(new Uri(builder.Configuration["ELASTICSEARCH_URI"] ?? "http://localhost:9200"))
     {
         AutoRegisterTemplate = true,
         IndexFormat = "logs-enron-{0:yyyy.MM.dd}"
