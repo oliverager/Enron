@@ -23,7 +23,7 @@ flowchart LR
 | RabbitMQ | Queue between the cleaner and the indexer | http://localhost:15672 (management UI, default `guest` / `guest`) |
 | Email Indexer | Consumes the queue, stores emails in MongoDB and creates the text index | none |
 | MongoDB | Stores the emails and serves full-text search | `localhost:27017` |
-| Search API | Searches by keyword and email address, and serves email downloads | http://localhost:5284/api/search?query=forecast |
+| Search API | Searches by keyword, email address and date, and serves email downloads | http://localhost:5284/api/search?query=forecast |
 | Elasticsearch | Stores the application logs (`enron-logs-*`); it is not used for email search | http://localhost:9200 |
 | Frontend | Search UI | http://localhost:3000 |
 
@@ -72,7 +72,7 @@ Stop with `docker compose down`. Add `-v` to also delete the stored emails.
 
 ## Known limitations
 
-- **Date search:** dates are matched exactly against the stored timestamp (`yyyy-MM-dd HH:mm:ss`), so searching for a day such as `2000-06-30` finds nothing.
+- **Date search:** a date such as `2000-06-30`, `06/30/2000` or `June 30, 2000` matches that day in UTC, so an email sent late in the evening in a US time zone is found under the next day.
 - **Pagination:** the Search API returns every match at once and the frontend pages through them in the browser, which will not scale to broad queries.
 - **Re-importing:** running the import twice stores every email twice.
 - **Parsing:** only the first line of the `To` header is read, `Cc` and `Bcc` are not parsed, and folders nested deeper than `<user>/<folder>` are skipped.

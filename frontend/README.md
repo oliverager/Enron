@@ -4,7 +4,7 @@ A React / Next.js (App Router) app in TypeScript for searching the indexed Enron
 
 ## Features
 
-- **Search:** by keyword or email address, with matching terms highlighted in the excerpt.
+- **Search:** by keyword, email address or date, with matching terms highlighted in the excerpt.
 - **Download:** save any result as a text file.
 - **Pagination:** 100 results per page with previous and next buttons. Paging currently happens in the browser, because the Search API returns all matches.
 - **Loading and error states:** managed with the `useState` and `useEffect` hooks. Skeleton rows show while results load, and failed requests show an error card.
