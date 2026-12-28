@@ -39,6 +39,8 @@ namespace SearchAPI.API.Controllers
                 .Append($"Date: {email.Date}\n")
                 .Append($"From: {email.From}\n")
                 .Append($"To: {string.Join(", ", email.To)}\n")
+                .Append($"Cc: {string.Join(", ", email.Cc)}\n")
+                .Append($"Bcc: {string.Join(", ", email.Bcc)}\n")
                 .Append($"Subject: {email.Subject}\n")
                 .Append('\n')
                 .Append(email.Body?.Replace("\r", ""))

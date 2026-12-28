@@ -46,7 +46,7 @@ You need Docker with Docker Compose.
          1.txt
    ```
 
-   Each file is a plain email with `Message-ID`, `Date`, `From`, `To` and `Subject` headers, a blank line, then the body.
+   Each file is a plain email with `Message-ID`, `Date`, `From`, `To` and `Subject` headers (optionally `Cc` and `Bcc`), a blank line, then the body.
    The [CMU download](https://www.cs.cmu.edu/~enron/) names its files `1.`, `2.` and so on, and the cleaner only reads `*.txt`, so rename them first.
    To use a folder somewhere else, set the `EMAIL_DATA_DIR` environment variable to its path.
 
@@ -75,6 +75,7 @@ Stop with `docker compose down`. Add `-v` to also delete the stored emails.
 - **Date search:** a date such as `2000-06-30`, `06/30/2000` or `June 30, 2000` matches that day in UTC, so an email sent late in the evening in a US time zone is found under the next day.
 - **Pagination:** the Search API returns every match at once and the frontend pages through them in the browser, which will not scale to broad queries.
 - **Re-importing:** running the import twice stores every email twice.
-- **Parsing:** only the first line of the `To` header is read, `Cc` and `Bcc` are not parsed, and folders nested deeper than `<user>/<folder>` are skipped.
+- **Parsing:** folders nested deeper than `<user>/<folder>` are skipped.
+- **Address search:** it matches `From` and `To`, not `Cc` or `Bcc`.
 - **Tracing:** the indexer exports OpenTelemetry traces, but Compose does not include a collector.
 - **Security:** there is no authentication. The Compose ports are bound to `127.0.0.1`; do not expose them as they are.
