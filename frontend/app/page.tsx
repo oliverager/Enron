@@ -295,7 +295,7 @@ export default function Home() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {results.slice(startIndex, endIndex).map((email) => (
+                    {results.slice(startIndex - 1, endIndex).map((email) => (
                       <TableRow key={email._id}>
                         <TableCell>
                           <div className="font-medium">{email.subject || "(No Subject)"}</div>
