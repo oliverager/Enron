@@ -37,7 +37,7 @@ flowchart LR
 
 You need Docker with Docker Compose.
 
-1. Put some emails in a `data` folder in the repository root, laid out as `data/<user>/<folder>/<name>.txt`:
+1. Put some emails in a `data` folder in the repository root, for example `data/<user>/<folder>/<name>.txt`. All subfolders are read:
 
    ```text
    data/
@@ -75,7 +75,6 @@ Stop with `docker compose down`. Add `-v` to also delete the stored emails.
 - **Date search:** a date such as `2000-06-30`, `06/30/2000` or `June 30, 2000` matches that day in UTC, so an email sent late in the evening in a US time zone is found under the next day.
 - **Pagination:** the Search API returns every match at once and the frontend pages through them in the browser, which will not scale to broad queries.
 - **Re-importing:** running the import twice stores every email twice.
-- **Parsing:** folders nested deeper than `<user>/<folder>` are skipped.
 - **Address search:** it matches `From` and `To`, not `Cc` or `Bcc`.
 - **Tracing:** the indexer exports OpenTelemetry traces, but Compose does not include a collector.
 - **Security:** there is no authentication. The Compose ports are bound to `127.0.0.1`; do not expose them as they are.

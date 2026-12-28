@@ -28,30 +28,24 @@ namespace EmailCleaner.Infrastructure.Services
             
             int processedCount = 0, skippedFiles = 0;
             
-            foreach (var userDir in Directory.EnumerateDirectories(rootDirectory))
+            foreach (var file in Directory.EnumerateFiles(rootDirectory, "*.txt", SearchOption.AllDirectories))
             {
-                foreach (var mailFolder in Directory.EnumerateDirectories(userDir))
+                try
                 {
-                    foreach (var file in Directory.EnumerateFiles(mailFolder, "*.txt", SearchOption.TopDirectoryOnly))
+                    var email = ParseAndPublishEmail(file);
+                    if (email != null)
                     {
-                        try
-                        {
-                            var email = ParseAndPublishEmail(file);
-                            if (email != null)
-                            {
-                                processedCount++;
-                                Log.Information("✅ Email processed: {Subject} - From: {From}", email.Subject, email.From);
-                            }
-                            else
-                            {
-                                skippedFiles++;
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            Log.Error(ex, "🚨 Error processing file {File}", file);
-                        }
+                        processedCount++;
+                        Log.Information("✅ Email processed: {Subject} - From: {From}", email.Subject, email.From);
                     }
+                    else
+                    {
+                        skippedFiles++;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log.Error(ex, "🚨 Error processing file {File}", file);
                 }
             }
             Log.Information("✅ Processing completed. Total: {Processed}, Skipped: {Skipped}", processedCount, skippedFiles);
