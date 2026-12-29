@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../components/ui/table"
 import { Skeleton } from "../components/ui/skeleton"
 import { ThemeToggle } from "../components/theme-toggle"
+import { EmailDialog } from "../components/email-dialog"
 
 // Interface matching the actual email data structure from the database
 interface EmailResult {
@@ -33,6 +34,9 @@ const MAX_RECIPIENTS = 3
 
 export default function Home() {
   const [searchQuery, setSearchQuery] = useState("")
+  // The query behind the results on screen, which can differ from what is being typed
+  const [submittedQuery, setSubmittedQuery] = useState("")
+  const [openEmail, setOpenEmail] = useState<EmailResult | null>(null)
   const [isSearching, setIsSearching] = useState(false)
   const [results, setResults] = useState<EmailResult[]>([])
   const [hasSearched, setHasSearched] = useState(false)
@@ -56,6 +60,7 @@ export default function Home() {
     e.preventDefault()
     if (!searchQuery.trim()) return
 
+    setSubmittedQuery(searchQuery)
     setIsSearching(true)
     setHasSearched(true)
     setError(null)
@@ -104,7 +109,7 @@ export default function Home() {
     try {
       console.log(`Fetching page ${newPage} with pageSize ${pageSize}`)
       const response = await fetch(
-        `${API_BASE_URL}/search?query=${encodeURIComponent(searchQuery)}&page=${newPage}&pageSize=${pageSize}`,
+        `${API_BASE_URL}/search?query=${encodeURIComponent(submittedQuery)}&page=${newPage}&pageSize=${pageSize}`,
       )
 
       if (!response.ok) {
@@ -180,24 +185,32 @@ export default function Home() {
     }
   }
 
-  // Get excerpt from email body
+  // The words to highlight, escaped so they match literally
+  const searchTerms = submittedQuery
+    .trim()
+    .split(/\s+/)
+    .filter((term) => term.length >= 3) // Skip very short terms
+    .map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+  const termPattern = searchTerms.length > 0 ? searchTerms.join("|") : null
+
+  // Excerpt around the first match, or from the start when the body has none
   const getExcerpt = (body: string, maxLength = 100) => {
-    if (!body) return "No content"
-    return body.length > maxLength ? `${body.substring(0, maxLength)}...` : body
+    const text = (body ?? "").replace(/\s+/g, " ").trim()
+    if (!text) return "No content"
+
+    const match = termPattern ? text.search(new RegExp(termPattern, "i")) : -1
+    const from = Math.max(0, Math.min(match - 40, text.length - maxLength))
+    const excerpt = text.substring(from, from + maxLength)
+    return `${from > 0 ? "..." : ""}${excerpt}${from + maxLength < text.length ? "..." : ""}`
   }
 
   // Highlight search terms in text. Returns React nodes, so email content is never parsed as HTML.
   const highlightSearchTerms = (text: string) => {
-    const terms = searchQuery
-      .trim()
-      .split(/\s+/)
-      .filter((term) => term.length >= 3) // Skip very short terms
-      .map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) // Match the term literally
-    if (!text || terms.length === 0) return text
+    if (!text || !termPattern) return text
 
     // Splitting on a capturing group puts the matches at the odd indexes
     return text
-      .split(new RegExp(`(${terms.join("|")})`, "gi"))
+      .split(new RegExp(`(${termPattern})`, "gi"))
       .map((part, i) => (i % 2 === 1 ? <mark key={i}>{part}</mark> : part))
   }
 
@@ -268,8 +281,8 @@ export default function Home() {
                 {isSearching
                   ? "Searching..."
                   : results.length > 0
-                    ? `Found ${totalResults} emails matching "${searchQuery}"`
-                    : `No emails found matching "${searchQuery}"`}
+                    ? `Found ${totalResults} emails matching "${submittedQuery}"`
+                    : `No emails found matching "${submittedQuery}"`}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -297,9 +310,19 @@ export default function Home() {
                   </TableHeader>
                   <TableBody>
                     {results.slice(startIndex - 1, endIndex).map((email) => (
-                      <TableRow key={email._id}>
+                      <TableRow
+                        key={email._id}
+                        className="cursor-pointer"
+                        onClick={() => {
+                          // Selecting text in a row should not open the email
+                          if (!window.getSelection()?.toString()) setOpenEmail(email)
+                        }}
+                      >
                         <TableCell>
-                          <div className="font-medium">{email.subject || "(No Subject)"}</div>
+                          {/* A real button, so the email can also be opened with the keyboard */}
+                          <button type="button" className="font-medium text-left hover:underline">
+                            {email.subject || "(No Subject)"}
+                          </button>
                           <div className="text-sm text-muted-foreground">
                             {highlightSearchTerms(getExcerpt(email.body))}
                           </div>
@@ -330,7 +353,10 @@ export default function Home() {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => downloadEmail(email.messageId)}
+                            onClick={(e) => {
+                              e.stopPropagation() // Don't also open the email
+                              downloadEmail(email.messageId)
+                            }}
                             title="Download email"
                           >
                             <Download className="h-4 w-4" />
@@ -389,6 +415,14 @@ export default function Home() {
           </Card>
         )}
       </main>
+
+      <EmailDialog
+        email={openEmail}
+        onClose={() => setOpenEmail(null)}
+        onDownload={downloadEmail}
+        formatDate={formatDate}
+        highlight={highlightSearchTerms}
+      />
 
       <footer className="border-t py-6">
         <div className="container mx-auto text-center text-sm text-muted-foreground">
