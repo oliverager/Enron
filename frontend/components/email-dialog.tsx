@@ -69,7 +69,7 @@ export function EmailDialog({ email, onClose, onDownload, onSearch, formatDate, 
         <div className="flex min-h-0 flex-col">
           <div className="flex items-start justify-between gap-4 border-b p-4">
             <h2 id="email-subject" className="text-lg font-semibold">
-              {email.subject || "(No Subject)"}
+              {highlight(email.subject || "(No Subject)")}
             </h2>
             <div className="flex gap-2">
               <Button variant="outline" size="icon" onClick={() => onDownload(email.messageId)} title="Download email">

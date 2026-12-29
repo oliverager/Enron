@@ -417,7 +417,7 @@ export default function Home() {
                             className="font-medium text-left hover:underline break-words"
                             title={email.subject}
                           >
-                            {shortenSubject(email.subject || "(No Subject)")}
+                            {highlightSearchTerms(shortenSubject(email.subject || "(No Subject)"))}
                           </button>
                           <div className="text-sm text-muted-foreground">
                             {highlightSearchTerms(getExcerpt(email.body))}
