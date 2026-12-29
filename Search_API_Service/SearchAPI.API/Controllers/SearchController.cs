@@ -46,7 +46,7 @@ namespace SearchAPI.API.Controllers
                     var filterBuilder = Builders<Email>.Filter;
 
                     // 🔍 Extract email addresses
-                    var emailMatches = Regex.Matches(query, @"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}");
+                    var emailMatches = Regex.Matches(query, @"[a-zA-Z0-9._%+'-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}");
                     var emails = emailMatches.Select(m => m.Value).Distinct().ToList();
 
                     if (emails.Any())
