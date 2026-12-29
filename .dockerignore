@@ -1,0 +1,7 @@
+.git
+data
+frontend
+**/bin
+**/obj
+**/logs
+**/.idea

@@ -20,7 +20,7 @@ builder.Services.AddOpenTelemetry()
             .AddSource("RabbitMQ") // Track RabbitMQ events
             .AddOtlpExporter(options =>
             {
-                options.Endpoint = new Uri("http://localhost:4317"); // OpenTelemetry Collector
+                options.Endpoint = new Uri(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"] ?? "http://localhost:4317"); // OpenTelemetry Collector
             });
     });
 
@@ -28,10 +28,10 @@ builder.Services.AddOpenTelemetry()
 Log.Logger = new LoggerConfiguration()
     .WriteTo.Console()
     .WriteTo.File("logs/app_log.txt", rollingInterval: RollingInterval.Day)
-    .WriteTo.Elasticsearch(new Serilog.Sinks.Elasticsearch.ElasticsearchSinkOptions(new Uri("http://localhost:9200"))
+    .WriteTo.Elasticsearch(new Serilog.Sinks.Elasticsearch.ElasticsearchSinkOptions(new Uri(builder.Configuration["ELASTICSEARCH_URI"] ?? "http://localhost:9200"))
     {
         AutoRegisterTemplate = true,
-        IndexFormat = "logs-enron-{0:yyyy.MM.dd}"
+        IndexFormat = "enron-logs-{0:yyyy.MM.dd}"
     })
     .Enrich.FromLogContext()
     .CreateLogger();
@@ -39,10 +39,10 @@ Log.Logger = new LoggerConfiguration()
 builder.Host.UseSerilog(); // Attach Serilog to .NET
 
 // Register RabbitMQ
-builder.Services.AddSingleton<IBus>(_ => RabbitHutch.CreateBus("host=localhost"));
+builder.Services.AddSingleton<IBus>(_ => RabbitHutch.CreateBus($"host={builder.Configuration["RABBITMQ_HOST"] ?? "localhost"}"));
 
 // Register MongoDB
-builder.Services.AddSingleton<IMongoClient>(_ => new MongoClient("mongodb://localhost:27017"));
+builder.Services.AddSingleton<IMongoClient>(_ => new MongoClient(builder.Configuration["MONGO_URI"] ?? "mongodb://localhost:27017"));
 
 // Register Services
 builder.Services.AddSingleton<EmailConsumer>();

@@ -5,6 +5,7 @@ using SharedKernel.Models;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using Serilog;
@@ -16,6 +17,7 @@ namespace SearchAPI.API.Controllers
     public class SearchController : ControllerBase
     {
         private static readonly ActivitySource ActivitySource = new("MongoDB");
+        private static readonly string[] DateFormats = { "yyyy-MM-dd", "MM/dd/yyyy", "MMMM d, yyyy", "MMM d, yyyy" };
         private readonly IMongoCollection<Email> _emailCollection;
 
         public SearchController(IMongoClient mongoClient)
@@ -53,7 +55,18 @@ namespace SearchAPI.API.Controllers
                     // 🔍 Extract dates (supports multiple formats)
                     var dateMatches = Regex.Matches(query,
                         @"\b\d{4}-\d{2}-\d{2}\b|\b\d{2}/\d{2}/\d{4}\b|\b\w{3,9} \d{1,2}, \d{4}\b");
-                    var dates = dateMatches.Select(m => m.Value).Distinct().ToList();
+                    // Only keep matches that are real dates, so anything else is still searched as keywords
+                    var dates = new List<string>();
+                    var days = new List<DateTime>();
+                    foreach (var value in dateMatches.Select(m => m.Value).Distinct())
+                    {
+                        if (DateTime.TryParseExact(value, DateFormats, CultureInfo.InvariantCulture,
+                                DateTimeStyles.None, out var day))
+                        {
+                            dates.Add(value);
+                            days.Add(day);
+                        }
+                    }
 
                     if (dates.Any())
                         Log.Information($"📅 Found Dates: {string.Join(", ", dates)}");
@@ -80,9 +93,10 @@ namespace SearchAPI.API.Controllers
                     if (emails.Any())
                         filters.Add(filterBuilder.In(e => e.From, emails) | filterBuilder.AnyIn(e => e.To, emails));
 
-                    // Filter by Dates
-                    if (dates.Any())
-                        filters.Add(filterBuilder.In(e => e.Date, dates));
+                    // Filter by Dates: stored values are "yyyy-MM-dd HH:mm:ss", so match on the day prefix
+                    if (days.Any())
+                        filters.Add(filterBuilder.Or(days.Select(day => filterBuilder.Regex(e => e.Date,
+                            new BsonRegularExpression("^" + day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))))));
 
                     // ✅ Check if text index exists for keyword search
                     var indexCheck = _emailCollection.Indexes.List().ToList();

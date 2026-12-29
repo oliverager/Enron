@@ -8,16 +8,16 @@ using System;
 var builder = WebApplication.CreateBuilder(args);
 
 // Register MongoDB
-builder.Services.AddSingleton<IMongoClient>(_ => new MongoClient("mongodb://localhost:27017"));
+builder.Services.AddSingleton<IMongoClient>(_ => new MongoClient(builder.Configuration["MONGO_URI"] ?? "mongodb://localhost:27017"));
 
 // ✅ Configure Serilog Logging
 Log.Logger = new LoggerConfiguration()
     .WriteTo.Console()
     .WriteTo.File("logs/app_log.txt", rollingInterval: RollingInterval.Day)
-    .WriteTo.Elasticsearch(new Serilog.Sinks.Elasticsearch.ElasticsearchSinkOptions(new Uri("http://localhost:9200"))
+    .WriteTo.Elasticsearch(new Serilog.Sinks.Elasticsearch.ElasticsearchSinkOptions(new Uri(builder.Configuration["ELASTICSEARCH_URI"] ?? "http://localhost:9200"))
     {
         AutoRegisterTemplate = true,
-        IndexFormat = "logs-enron-{0:yyyy.MM.dd}"
+        IndexFormat = "enron-logs-{0:yyyy.MM.dd}"
     })
     .Enrich.FromLogContext()
     .CreateLogger();

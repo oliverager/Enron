@@ -28,6 +28,9 @@ interface EmailResult {
   indexed: boolean
 }
 
+// Some emails have hundreds of recipients, so each row only lists the first few
+const MAX_RECIPIENTS = 3
+
 export default function Home() {
   const [searchQuery, setSearchQuery] = useState("")
   const [isSearching, setIsSearching] = useState(false)
@@ -183,21 +186,19 @@ export default function Home() {
     return body.length > maxLength ? `${body.substring(0, maxLength)}...` : body
   }
 
-  // Highlight search terms in text
+  // Highlight search terms in text. Returns React nodes, so email content is never parsed as HTML.
   const highlightSearchTerms = (text: string) => {
-    if (!searchQuery.trim() || !text) return text
+    const terms = searchQuery
+      .trim()
+      .split(/\s+/)
+      .filter((term) => term.length >= 3) // Skip very short terms
+      .map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) // Match the term literally
+    if (!text || terms.length === 0) return text
 
-    const terms = searchQuery.trim().toLowerCase().split(/\s+/)
-    let highlightedText = text
-
-    terms.forEach((term) => {
-      if (term.length < 3) return // Skip very short terms
-
-      const regex = new RegExp(`(${term})`, "gi")
-      highlightedText = highlightedText.replace(regex, "<mark>$1</mark>")
-    })
-
-    return highlightedText
+    // Splitting on a capturing group puts the matches at the odd indexes
+    return text
+      .split(new RegExp(`(${terms.join("|")})`, "gi"))
+      .map((part, i) => (i % 2 === 1 ? <mark key={i}>{part}</mark> : part))
   }
 
   // Calculate pagination info
@@ -295,16 +296,13 @@ export default function Home() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {results.slice(startIndex, endIndex).map((email) => (
+                    {results.slice(startIndex - 1, endIndex).map((email) => (
                       <TableRow key={email._id}>
                         <TableCell>
                           <div className="font-medium">{email.subject || "(No Subject)"}</div>
-                          <div
-                            className="text-sm text-muted-foreground"
-                            dangerouslySetInnerHTML={{
-                              __html: highlightSearchTerms(getExcerpt(email.body)),
-                            }}
-                          />
+                          <div className="text-sm text-muted-foreground">
+                            {highlightSearchTerms(getExcerpt(email.body))}
+                          </div>
                         </TableCell>
                         <TableCell className="truncate" title={email.from}>
                           {email.from}
@@ -312,13 +310,18 @@ export default function Home() {
                         <TableCell className="max-w-[200px]">
                           <div className="space-y-1">
                             {Array.isArray(email.to) && email.to.length > 0 ? (
-                              email.to.map((recipient, i) => (
+                              email.to.slice(0, MAX_RECIPIENTS).map((recipient, i) => (
                                 <div key={i} className="truncate" title={recipient}>
                                   {recipient}
                                 </div>
                               ))
                             ) : (
                               <div className="text-muted-foreground italic">(No recipients)</div>
+                            )}
+                            {email.to?.length > MAX_RECIPIENTS && (
+                              <div className="text-sm text-muted-foreground">
+                                +{email.to.length - MAX_RECIPIENTS} more
+                              </div>
                             )}
                           </div>
                         </TableCell>

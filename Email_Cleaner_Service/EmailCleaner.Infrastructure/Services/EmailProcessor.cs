@@ -28,30 +28,24 @@ namespace EmailCleaner.Infrastructure.Services
             
             int processedCount = 0, skippedFiles = 0;
             
-            foreach (var userDir in Directory.EnumerateDirectories(rootDirectory))
+            foreach (var file in Directory.EnumerateFiles(rootDirectory, "*.txt", SearchOption.AllDirectories))
             {
-                foreach (var mailFolder in Directory.EnumerateDirectories(userDir))
+                try
                 {
-                    foreach (var file in Directory.EnumerateFiles(mailFolder, "*.txt", SearchOption.TopDirectoryOnly))
+                    var email = ParseAndPublishEmail(file);
+                    if (email != null)
                     {
-                        try
-                        {
-                            var email = ParseAndPublishEmail(file);
-                            if (email != null)
-                            {
-                                processedCount++;
-                                Log.Information("✅ Email processed: {Subject} - From: {From}", email.Subject, email.From);
-                            }
-                            else
-                            {
-                                skippedFiles++;
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            Log.Error(ex, "🚨 Error processing file {File}", file);
-                        }
+                        processedCount++;
+                        Log.Information("✅ Email processed: {Subject} - From: {From}", email.Subject, email.From);
                     }
+                    else
+                    {
+                        skippedFiles++;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Log.Error(ex, "🚨 Error processing file {File}", file);
                 }
             }
             Log.Information("✅ Processing completed. Total: {Processed}, Skipped: {Skipped}", processedCount, skippedFiles);
@@ -91,21 +85,16 @@ namespace EmailCleaner.Infrastructure.Services
 {
     try
     {
-        var lines = rawContent.Split("\n");
+        var lines = rawContent.Split("\n").Select(line => line.TrimEnd('\r')).ToList();
         var email = new Email();
-        var isBody = false;
-        var bodyLines = new List<string>();
-        
-        foreach (var line in lines)
+
+        // The first blank line separates the headers from the body
+        var separator = lines.FindIndex(string.IsNullOrWhiteSpace);
+        var headerLines = separator < 0 ? lines : lines.Take(separator);
+        var bodyLines = separator < 0 ? new List<string>() : lines.Skip(separator + 1).ToList();
+
+        foreach (var line in UnfoldHeaders(headerLines))
         {
-            if (string.IsNullOrWhiteSpace(line)) { isBody = true; continue; }
-            
-            if (isBody)
-            { 
-                bodyLines.Add(line);
-                continue;
-            }
-            
             if (line.StartsWith("Message-ID: "))
             {
                 email.MessageId = line[11..].Trim();
@@ -138,8 +127,18 @@ namespace EmailCleaner.Infrastructure.Services
             {
                 email.From = line[6..].Trim();
             }
-            else if (line.StartsWith("To: ")) 
-                email.To = line[4..].Trim().Split(',').Select(x => x.Trim()).ToList();
+            else if (line.StartsWith("To: "))
+            {
+                email.To = SplitAddresses(line[4..]);
+            }
+            else if (line.StartsWith("Cc: "))
+            {
+                email.Cc = SplitAddresses(line[4..]);
+            }
+            else if (line.StartsWith("Bcc: "))
+            {
+                email.Bcc = SplitAddresses(line[5..]);
+            }
 
             else if (line.StartsWith("Subject: "))
             {
@@ -158,6 +157,25 @@ namespace EmailCleaner.Infrastructure.Services
         return null;
     }
 }
+
+        // A long header continues on following lines that start with a space or tab
+        private static List<string> UnfoldHeaders(IEnumerable<string> lines)
+        {
+            var headers = new List<string>();
+
+            foreach (var line in lines)
+            {
+                if (headers.Count > 0 && (line.StartsWith(' ') || line.StartsWith('\t')))
+                    headers[^1] += " " + line.TrimStart();
+                else
+                    headers.Add(line);
+            }
+
+            return headers;
+        }
+
+        private static List<string> SplitAddresses(string value) =>
+            value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
 
     }
 }

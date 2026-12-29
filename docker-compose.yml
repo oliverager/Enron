@@ -1,75 +1,107 @@
-version: "3.8"
-
+# Ports are bound to 127.0.0.1 because none of these services has real authentication.
 services:
   rabbitmq:
-    image: "rabbitmq:management"
-    container_name: rabbitmq
+    image: rabbitmq:management
     ports:
-      - "5672:5672"
-      - "15672:15672"
-    restart: always
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+    restart: unless-stopped
 
   mongodb:
-    image: "mongo:latest"
-    container_name: mongodb
+    image: mongo:8
     ports:
-      - "27017:27017"
+      - "127.0.0.1:27017:27017"
     volumes:
       - mongo_data:/data/db
-    restart: always
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+    restart: unless-stopped
 
+  # Receives the application logs from the .NET services (index enron-logs-*).
   elasticsearch:
-    image: "docker.elastic.co/elasticsearch/elasticsearch:7.10.2"
-    container_name: elasticsearch
+    image: docker.elastic.co/elasticsearch/elasticsearch:7.10.2
     environment:
       - discovery.type=single-node
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
     ports:
-      - "9200:9200"
-    restart: always
+      - "127.0.0.1:9200:9200"
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:9200/_cluster/health"]
+      interval: 10s
+      timeout: 10s
+      retries: 18
+    restart: unless-stopped
 
   emailindexer:
-    image: your-dockerhub-username/emailindexer:latest
     build:
-      context: ./EmailIndexerService
-      dockerfile: Dockerfile
-    container_name: emailindexer
-    depends_on:
-      - rabbitmq
-      - mongodb
-    restart: always
+      context: .
+      dockerfile: Email_Indexer_Service/Dockerfile
     environment:
       - RABBITMQ_HOST=rabbitmq
       - MONGO_URI=mongodb://mongodb:27017
+      - ELASTICSEARCH_URI=http://elasticsearch:9200
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+    restart: unless-stopped
+
+  emailcleaner:
+    build:
+      context: .
+      dockerfile: Email_Cleaner_Service/Dockerfile
+    environment:
+      - RABBITMQ_HOST=rabbitmq
+      - ELASTICSEARCH_URI=http://elasticsearch:9200
+    volumes:
+      - ${EMAIL_DATA_DIR:-./data}:/data:ro
     ports:
-      - "5001:5001"
+      - "127.0.0.1:5156:8080"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      emailindexer:
+        condition: service_started
+    restart: unless-stopped
 
   searchapi:
-    image: your-dockerhub-username/searchapi:latest
     build:
-      context: ./SearchAPIService
-      dockerfile: Dockerfile
-    container_name: searchapi
-    depends_on:
-      - mongodb
-      - elasticsearch
-    restart: always
+      context: .
+      dockerfile: Search_API_Service/Dockerfile
     environment:
       - MONGO_URI=mongodb://mongodb:27017
       - ELASTICSEARCH_URI=http://elasticsearch:9200
     ports:
-      - "5002:5002"
+      # The frontend calls http://localhost:5284 from the browser.
+      - "127.0.0.1:5284:8080"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+    restart: unless-stopped
 
-  frontendui:
-    image: your-dockerhub-username/frontendui:latest
+  frontend:
     build:
-      context: ./FrontendUI
-      dockerfile: Dockerfile
-    container_name: frontendui
+      context: ./frontend
+    ports:
+      - "127.0.0.1:3000:3000"
     depends_on:
       - searchapi
-    restart: always
-    ports:
-      - "3000:3000"
+    restart: unless-stopped
 
 volumes:
   mongo_data:
