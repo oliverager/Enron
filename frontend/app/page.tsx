@@ -31,6 +31,11 @@ interface EmailResult {
 
 // Some emails have hundreds of recipients, so each row only lists the first few
 const MAX_RECIPIENTS = 3
+// Longer subjects are cut off in the list; the opened email shows them in full
+const MAX_SUBJECT_LENGTH = 80
+
+const shortenSubject = (subject: string) =>
+  subject.length > MAX_SUBJECT_LENGTH ? `${subject.substring(0, MAX_SUBJECT_LENGTH).trimEnd()}...` : subject
 
 export default function Home() {
   const [searchQuery, setSearchQuery] = useState("")
@@ -318,10 +323,14 @@ export default function Home() {
                           if (!window.getSelection()?.toString()) setOpenEmail(email)
                         }}
                       >
-                        <TableCell>
+                        <TableCell className="whitespace-normal">
                           {/* A real button, so the email can also be opened with the keyboard */}
-                          <button type="button" className="font-medium text-left hover:underline">
-                            {email.subject || "(No Subject)"}
+                          <button
+                            type="button"
+                            className="font-medium text-left hover:underline break-words"
+                            title={email.subject}
+                          >
+                            {shortenSubject(email.subject || "(No Subject)")}
                           </button>
                           <div className="text-sm text-muted-foreground">
                             {highlightSearchTerms(getExcerpt(email.body))}
@@ -348,7 +357,7 @@ export default function Home() {
                             )}
                           </div>
                         </TableCell>
-                        <TableCell>{formatDate(email.date)}</TableCell>
+                        <TableCell className="whitespace-normal">{formatDate(email.date)}</TableCell>
                         <TableCell>
                           <Button
                             variant="outline"
