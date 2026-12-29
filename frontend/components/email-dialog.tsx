@@ -4,6 +4,7 @@ import type React from "react"
 import { useEffect, useRef, useState } from "react"
 import { Download, X } from "lucide-react"
 import { Button } from "./ui/button"
+import { AddressLink } from "./address-link"
 
 interface EmailDialogProps {
   email: {
@@ -18,19 +19,25 @@ interface EmailDialogProps {
   } | null
   onClose: () => void
   onDownload: (messageId: string) => void
+  onSearch: (query: string) => void
   formatDate: (date: string) => string
   highlight: (text: string) => React.ReactNode
 }
 
 const PREVIEW_RECIPIENTS = 10
 
-function Recipients({ addresses }: { addresses: string[] }) {
+function Recipients({ addresses, onSearch }: { addresses: string[]; onSearch: (query: string) => void }) {
   const [showAll, setShowAll] = useState(false)
   const shown = showAll ? addresses : addresses.slice(0, PREVIEW_RECIPIENTS)
 
   return (
     <dd className="break-words">
-      {shown.join(", ")}
+      {shown.map((address, i) => (
+        <span key={i}>
+          {i > 0 && ", "}
+          <AddressLink address={address} onSearch={onSearch} />
+        </span>
+      ))}
       {addresses.length > PREVIEW_RECIPIENTS && (
         <button type="button" className="ml-2 underline text-muted-foreground" onClick={() => setShowAll(!showAll)}>
           {showAll ? "Show fewer" : `Show all ${addresses.length}`}
@@ -41,7 +48,7 @@ function Recipients({ addresses }: { addresses: string[] }) {
 }
 
 // Shows one email in full. The native dialog element handles focus and the Escape key.
-export function EmailDialog({ email, onClose, onDownload, formatDate, highlight }: EmailDialogProps) {
+export function EmailDialog({ email, onClose, onDownload, onSearch, formatDate, highlight }: EmailDialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
 
   useEffect(() => {
@@ -79,7 +86,9 @@ export function EmailDialog({ email, onClose, onDownload, formatDate, highlight 
           <div className="overflow-y-auto p-4">
             <dl className="mb-4 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
               <dt className="text-muted-foreground">From</dt>
-              <dd className="break-all">{email.from}</dd>
+              <dd className="break-all">
+                <AddressLink address={email.from} onSearch={onSearch} />
+              </dd>
               <dt className="text-muted-foreground">Date (UTC)</dt>
               <dd>{formatDate(email.date)}</dd>
               {(["to", "cc", "bcc"] as const).map(
@@ -88,7 +97,7 @@ export function EmailDialog({ email, onClose, onDownload, formatDate, highlight 
                     <div key={field} className="contents">
                       <dt className="text-muted-foreground capitalize">{field}</dt>
                       {/* The key collapses the list again when another email is opened */}
-                      <Recipients key={email.messageId} addresses={email[field]} />
+                      <Recipients key={email.messageId} addresses={email[field]} onSearch={onSearch} />
                     </div>
                   ),
               )}

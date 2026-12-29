@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState, useEffect, useMemo } from "react"
+import { useState, useEffect, useMemo, useRef } from "react"
 import { Search, Download, Mail, ChevronLeft, ChevronRight, RefreshCw, ArrowDown, ArrowUp } from "lucide-react"
 import { Input } from "../components/ui/input"
 import { Button } from "../components/ui/button"
@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 import { Skeleton } from "../components/ui/skeleton"
 import { ThemeToggle } from "../components/theme-toggle"
 import { EmailDialog } from "../components/email-dialog"
+import { AddressLink } from "../components/address-link"
 
 // Interface matching the actual email data structure from the database
 interface EmailResult {
@@ -92,11 +93,15 @@ export default function Home() {
 
   const API_BASE_URL = "http://localhost:5284/api"
 
-  const handleSearch = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!searchQuery.trim()) return
+  // Counts searches, so a slow response can't overwrite a newer one
+  const latestSearch = useRef(0)
 
-    setSubmittedQuery(searchQuery)
+  const runSearch = async (query: string) => {
+    const search = ++latestSearch.current
+
+    setOpenEmail(null)
+    setSearchQuery(query)
+    setSubmittedQuery(query)
     setIsSearching(true)
     setHasSearched(true)
     setError(null)
@@ -105,7 +110,7 @@ export default function Home() {
     try {
       // Connect to the actual API endpoint with fixed page size of 100
       const response = await fetch(
-        `${API_BASE_URL}/search?query=${encodeURIComponent(searchQuery)}&page=1&pageSize=${pageSize}`,
+        `${API_BASE_URL}/search?query=${encodeURIComponent(query)}&page=1&pageSize=${pageSize}`,
       )
 
       if (!response.ok) {
@@ -113,6 +118,7 @@ export default function Home() {
       }
 
       const data = await response.json()
+      if (search !== latestSearch.current) return
 
       // Handle the response based on your API's actual structure
       if (Array.isArray(data)) {
@@ -127,20 +133,63 @@ export default function Home() {
         setError("Unexpected response format from API")
       }
     } catch (error) {
+      if (search !== latestSearch.current) return
       console.error("Search error:", error)
       setResults([])
       setTotalResults(0)
       setError(`Failed to search: ${error instanceof Error ? error.message : "Unknown error"}`)
     } finally {
-      setIsSearching(false)
+      if (search === latestSearch.current) setIsSearching(false)
     }
   }
+
+  // Runs a search and records it in the URL, so reload, back and shared links work
+  const startSearch = (query: string) => {
+    if (!query.trim()) return
+
+    const url = `?q=${encodeURIComponent(query)}`
+    if (url !== window.location.search) window.history.pushState(null, "", url)
+    runSearch(query)
+  }
+
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault()
+    startSearch(searchQuery)
+  }
+
+  const clearSearch = () => {
+    latestSearch.current++
+    setOpenEmail(null)
+    setSearchQuery("")
+    setSubmittedQuery("")
+    setResults([])
+    setTotalResults(0)
+    setError(null)
+    setHasSearched(false)
+    setIsSearching(false)
+  }
+
+  // Show the search in the URL, on first load and after back or forward
+  useEffect(() => {
+    const showSearchFromUrl = () => {
+      const query = new URLSearchParams(window.location.search).get("q")
+      if (query?.trim()) runSearch(query)
+      else clearSearch()
+    }
+
+    showSearchFromUrl()
+    window.addEventListener("popstate", showSearchFromUrl)
+    return () => window.removeEventListener("popstate", showSearchFromUrl)
+    // Both functions only use state setters and a ref, so the first copies stay valid
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const changePage = async (newPage: number) => {
     if (newPage < 1 || newPage > Math.ceil(rows.length / pageSize)) return
     if (isChangingPage) return
 
     setIsChangingPage(true)
+    const search = latestSearch.current
 
     try {
       console.log(`Fetching page ${newPage} with pageSize ${pageSize}`)
@@ -153,6 +202,8 @@ export default function Home() {
       }
 
       const data = await response.json()
+
+      if (search !== latestSearch.current) return
 
       if (Array.isArray(data)) {
         setResults(data)
@@ -374,14 +425,14 @@ export default function Home() {
                           {copies > 1 && <div className="text-xs text-muted-foreground mt-1">{copies} copies</div>}
                         </TableCell>
                         <TableCell className="truncate" title={email.from}>
-                          {email.from}
+                          <AddressLink address={email.from} onSearch={startSearch} />
                         </TableCell>
                         <TableCell className="max-w-[200px]">
                           <div className="space-y-1">
                             {Array.isArray(email.to) && email.to.length > 0 ? (
                               email.to.slice(0, MAX_RECIPIENTS).map((recipient, i) => (
                                 <div key={i} className="truncate" title={recipient}>
-                                  {recipient}
+                                  <AddressLink address={recipient} onSearch={startSearch} />
                                 </div>
                               ))
                             ) : (
@@ -466,6 +517,7 @@ export default function Home() {
         email={openEmail}
         onClose={() => setOpenEmail(null)}
         onDownload={downloadEmail}
+        onSearch={startSearch}
         formatDate={formatDate}
         highlight={highlightSearchTerms}
       />
