@@ -1,7 +1,7 @@
 "use client"
 
 import type React from "react"
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Download, X } from "lucide-react"
 import { Button } from "./ui/button"
 
@@ -22,6 +22,24 @@ interface EmailDialogProps {
   highlight: (text: string) => React.ReactNode
 }
 
+const PREVIEW_RECIPIENTS = 10
+
+function Recipients({ addresses }: { addresses: string[] }) {
+  const [showAll, setShowAll] = useState(false)
+  const shown = showAll ? addresses : addresses.slice(0, PREVIEW_RECIPIENTS)
+
+  return (
+    <dd className="break-words">
+      {shown.join(", ")}
+      {addresses.length > PREVIEW_RECIPIENTS && (
+        <button type="button" className="ml-2 underline text-muted-foreground" onClick={() => setShowAll(!showAll)}>
+          {showAll ? "Show fewer" : `Show all ${addresses.length}`}
+        </button>
+      )}
+    </dd>
+  )
+}
+
 // Shows one email in full. The native dialog element handles focus and the Escape key.
 export function EmailDialog({ email, onClose, onDownload, formatDate, highlight }: EmailDialogProps) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -38,10 +56,10 @@ export function EmailDialog({ email, onClose, onDownload, formatDate, highlight 
       // A click on the backdrop targets the dialog itself
       onClick={(e) => e.target === e.currentTarget && onClose()}
       aria-labelledby="email-subject"
-      className="m-auto w-[min(48rem,92vw)] max-h-[85vh] rounded-lg border bg-card text-card-foreground backdrop:bg-black/60"
+      className="m-auto w-[min(48rem,92vw)] max-h-[85vh] overflow-hidden open:flex open:flex-col rounded-lg border bg-card text-card-foreground backdrop:bg-black/60"
     >
       {email && (
-        <div className="flex max-h-[85vh] flex-col">
+        <div className="flex min-h-0 flex-col">
           <div className="flex items-start justify-between gap-4 border-b p-4">
             <h2 id="email-subject" className="text-lg font-semibold">
               {email.subject || "(No Subject)"}
@@ -69,7 +87,8 @@ export function EmailDialog({ email, onClose, onDownload, formatDate, highlight 
                   email[field]?.length > 0 && (
                     <div key={field} className="contents">
                       <dt className="text-muted-foreground capitalize">{field}</dt>
-                      <dd className="max-h-24 overflow-y-auto break-words">{email[field].join(", ")}</dd>
+                      {/* The key collapses the list again when another email is opened */}
+                      <Recipients key={email.messageId} addresses={email[field]} />
                     </div>
                   ),
               )}
