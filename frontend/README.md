@@ -8,6 +8,7 @@ A React / Next.js (App Router) app in TypeScript for searching the indexed Enron
 - **Download:** save any result as a text file.
 - **Reading:** click a result to open the full email with all its recipients.
 - **Pagination:** 100 results per page with previous and next buttons. Paging currently happens in the browser, because the Search API returns all matches.
+- **Tidy results:** identical copies of an email are grouped into one row, and clicking the date header switches between newest and oldest first.
 - **Loading and error states:** managed with the `useState` and `useEffect` hooks. Skeleton rows show while results load, and failed requests show an error card.
 - **Light and dark theme:** light, dark or system, using `next-themes`. The choice is remembered between visits.
 

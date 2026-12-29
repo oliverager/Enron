@@ -2,8 +2,8 @@
 
 import type React from "react"
 
-import { useState, useEffect } from "react"
-import { Search, Download, Mail, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react"
+import { useState, useEffect, useMemo } from "react"
+import { Search, Download, Mail, ChevronLeft, ChevronRight, RefreshCw, ArrowDown, ArrowUp } from "lucide-react"
 import { Input } from "../components/ui/input"
 import { Button } from "../components/ui/button"
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "../components/ui/card"
@@ -37,11 +37,36 @@ const MAX_SUBJECT_LENGTH = 80
 const shortenSubject = (subject: string) =>
   subject.length > MAX_SUBJECT_LENGTH ? `${subject.substring(0, MAX_SUBJECT_LENGTH).trimEnd()}...` : subject
 
+type SortOrder = "newest" | "oldest"
+
+// The same email is often saved in several folders. Show it once and count the copies.
+const groupCopies = (emails: EmailResult[]) => {
+  const groups = new Map<string, { email: EmailResult; copies: number }>()
+
+  for (const email of emails) {
+    const key = JSON.stringify([email.from, email.date, email.subject, email.body, email.to, email.cc, email.bcc])
+    const group = groups.get(key)
+    if (group) group.copies++
+    else groups.set(key, { email, copies: 1 })
+  }
+
+  return [...groups.values()]
+}
+
+// Stored dates are "yyyy-MM-dd HH:mm:ss", so they sort as text. Unreadable dates go last.
+const compareDates = (a: string, b: string, order: SortOrder) => {
+  const aValid = /^\d{4}-/.test(a)
+  const bValid = /^\d{4}-/.test(b)
+  if (!aValid || !bValid) return Number(bValid) - Number(aValid)
+  return order === "newest" ? b.localeCompare(a) : a.localeCompare(b)
+}
+
 export default function Home() {
   const [searchQuery, setSearchQuery] = useState("")
   // The query behind the results on screen, which can differ from what is being typed
   const [submittedQuery, setSubmittedQuery] = useState("")
   const [openEmail, setOpenEmail] = useState<EmailResult | null>(null)
+  const [sortOrder, setSortOrder] = useState<SortOrder>("newest")
   const [isSearching, setIsSearching] = useState(false)
   const [results, setResults] = useState<EmailResult[]>([])
   const [hasSearched, setHasSearched] = useState(false)
@@ -53,6 +78,12 @@ export default function Home() {
   const [currentPage, setCurrentPage] = useState(1)
   const pageSize = 100 // Fixed page size of 100
   const [isChangingPage, setIsChangingPage] = useState(false)
+
+  // One row per distinct email, sorted across all pages
+  const rows = useMemo(
+    () => groupCopies(results).sort((a, b) => compareDates(a.email.date, b.email.date, sortOrder)),
+    [results, sortOrder],
+  )
 
   // Fix hydration issues by only rendering after component is mounted
   useEffect(() => {
@@ -106,7 +137,7 @@ export default function Home() {
   }
 
   const changePage = async (newPage: number) => {
-    if (newPage < 1 || newPage > Math.ceil(totalResults / pageSize)) return
+    if (newPage < 1 || newPage > Math.ceil(rows.length / pageSize)) return
     if (isChangingPage) return
 
     setIsChangingPage(true)
@@ -165,29 +196,19 @@ export default function Home() {
     }
   }
 
-  // Format date to match email format: 'Fri, 30 Jun 2000 06:41:00 -0700'
+  // Short date such as "24 Apr 2001, 14:26". Stored dates are in UTC.
   const formatDate = (dateStr: string): string => {
-    if (!dateStr || dateStr === "Invalid Date") return "Unknown date"
+    const date = new Date(`${dateStr?.replace(" ", "T")}Z`)
+    if (isNaN(date.getTime())) return "Unknown date"
 
-    try {
-      const date = new Date(dateStr)
-      if (isNaN(date.getTime())) return "Unknown date"
-
-      return date
-        .toLocaleString("en-US", {
-          weekday: "short", // "Fri"
-          day: "2-digit", // "30"
-          month: "short", // "Jun"
-          year: "numeric", // "2000"
-          hour: "2-digit", // "06"
-          minute: "2-digit", // "41"
-          second: "2-digit", // "00"
-          timeZoneName: "short", // "-0700"
-        })
-        .replace(",", "") // Removes the comma after the weekday
-    } catch {
-      return "Unknown date"
-    }
+    return date.toLocaleString("en-GB", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "UTC",
+    })
   }
 
   // The words to highlight, escaped so they match literally
@@ -221,8 +242,8 @@ export default function Home() {
 
   // Calculate pagination info
   const startIndex = (currentPage - 1) * pageSize + 1
-  const endIndex = Math.min(currentPage * pageSize, totalResults)
-  const totalPages = Math.ceil(totalResults / pageSize)
+  const endIndex = Math.min(currentPage * pageSize, rows.length)
+  const totalPages = Math.ceil(rows.length / pageSize)
 
   // If not mounted yet, return a minimal UI to prevent hydration errors
   if (!mounted) {
@@ -286,7 +307,9 @@ export default function Home() {
                 {isSearching
                   ? "Searching..."
                   : results.length > 0
-                    ? `Found ${totalResults} emails matching "${submittedQuery}"`
+                    ? `Found ${totalResults} emails matching "${submittedQuery}"${
+                      rows.length < results.length ? `, shown as ${rows.length} after grouping copies` : ""
+                    }`
                     : `No emails found matching "${submittedQuery}"`}
               </CardDescription>
             </CardHeader>
@@ -309,12 +332,25 @@ export default function Home() {
                       <TableHead className="w-[40%]">Subject & Content</TableHead>
                       <TableHead className="w-[20%]">From</TableHead>
                       <TableHead className="w-[20%]">To</TableHead>
-                      <TableHead className="w-[10%]">Date</TableHead>
+                      <TableHead className="w-[10%]" aria-sort={sortOrder === "newest" ? "descending" : "ascending"}>
+                        <button
+                          type="button"
+                          className="flex items-center gap-1 hover:underline"
+                          title={sortOrder === "newest" ? "Show oldest first" : "Show newest first"}
+                          onClick={() => {
+                            setSortOrder(sortOrder === "newest" ? "oldest" : "newest")
+                            setCurrentPage(1)
+                          }}
+                        >
+                          Date (UTC)
+                          {sortOrder === "newest" ? <ArrowDown className="h-4 w-4" /> : <ArrowUp className="h-4 w-4" />}
+                        </button>
+                      </TableHead>
                       <TableHead className="w-[10%]">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {results.slice(startIndex - 1, endIndex).map((email) => (
+                    {rows.slice(startIndex - 1, endIndex).map(({ email, copies }) => (
                       <TableRow
                         key={email._id}
                         className="cursor-pointer"
@@ -335,6 +371,7 @@ export default function Home() {
                           <div className="text-sm text-muted-foreground">
                             {highlightSearchTerms(getExcerpt(email.body))}
                           </div>
+                          {copies > 1 && <div className="text-xs text-muted-foreground mt-1">{copies} copies</div>}
                         </TableCell>
                         <TableCell className="truncate" title={email.from}>
                           {email.from}
@@ -386,7 +423,7 @@ export default function Home() {
               <CardFooter className="flex flex-col sm:flex-row justify-between items-center gap-4 pt-6">
                 <div className="flex items-center gap-2">
                   <span className="text-sm text-muted-foreground whitespace-nowrap">
-                    {startIndex} - {endIndex} of {totalResults}
+                    {startIndex} - {endIndex} of {rows.length}
                   </span>
                 </div>
 
