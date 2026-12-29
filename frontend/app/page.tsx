@@ -377,13 +377,13 @@ export default function Home() {
                   ))}
                 </div>
               ) : results.length > 0 ? (
-                <Table>
+                <Table className="table-fixed min-w-[56rem]">
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="w-[40%]">Subject & Content</TableHead>
-                      <TableHead className="w-[20%]">From</TableHead>
-                      <TableHead className="w-[20%]">To</TableHead>
-                      <TableHead className="w-[10%]" aria-sort={sortOrder === "newest" ? "descending" : "ascending"}>
+                      <TableHead className="w-[34%]">Subject & Content</TableHead>
+                      <TableHead className="w-[22%]">From</TableHead>
+                      <TableHead className="w-[22%]">To</TableHead>
+                      <TableHead className="w-[13%]" aria-sort={sortOrder === "newest" ? "descending" : "ascending"}>
                         <button
                           type="button"
                           className="flex items-center gap-1 hover:underline"
@@ -397,7 +397,7 @@ export default function Home() {
                           {sortOrder === "newest" ? <ArrowDown className="h-4 w-4" /> : <ArrowUp className="h-4 w-4" />}
                         </button>
                       </TableHead>
-                      <TableHead className="w-[10%]">Actions</TableHead>
+                      <TableHead className="w-[9%]">Actions</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -419,7 +419,7 @@ export default function Home() {
                           >
                             {highlightSearchTerms(shortenSubject(email.subject || "(No Subject)"))}
                           </button>
-                          <div className="text-sm text-muted-foreground">
+                          <div className="text-sm text-muted-foreground break-words">
                             {highlightSearchTerms(getExcerpt(email.body))}
                           </div>
                           {copies > 1 && <div className="text-xs text-muted-foreground mt-1">{copies} copies</div>}
@@ -427,7 +427,7 @@ export default function Home() {
                         <TableCell className="truncate" title={email.from}>
                           <AddressLink address={email.from} onSearch={startSearch} />
                         </TableCell>
-                        <TableCell className="max-w-[200px]">
+                        <TableCell>
                           <div className="space-y-1">
                             {Array.isArray(email.to) && email.to.length > 0 ? (
                               email.to.slice(0, MAX_RECIPIENTS).map((recipient, i) => (
